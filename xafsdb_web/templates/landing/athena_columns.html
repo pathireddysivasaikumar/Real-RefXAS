@@ -1,0 +1,111 @@
+<aside class="athena-workspace" id="column-correction-panel" aria-labelledby="qc-columns-title"
+       data-apply-url="{% url 'apply_columns' %}" data-scan-url="{% url 'scan_columns' %}">
+    <header class="athena-header">
+        <h4 id="qc-columns-title">Column selection</h4>
+        <p>Preview column changes before applying them to QC.</p>
+    </header>
+
+    <section class="athena-card" aria-labelledby="qc-import-title">
+        <h5 id="qc-import-title">Import method</h5>
+        <div class="athena-options">
+            <label><input type="radio" name="qc-import-mode" value="automatic" checked> Original automatic reader</label>
+            <label><input type="radio" name="qc-import-mode" value="manual"> Select columns manually</label>
+        </div>
+        <p id="file-reading-note" class="athena-hint"></p>
+
+        <div id="qc-manual-controls" hidden>
+            <div class="athena-fields">
+                <label>Measurement type
+                    <select id="qc-measurement-kind">
+                        <option value="sample_reference">Sample + simultaneous reference foil</option>
+                        <option value="single_spectrum">Precomputed μ(E) or single spectrum</option>
+                        <option value="reference_only">Reference foil only</option>
+                    </select>
+                </label>
+                <label>Input energy
+                    <select id="preview-energy-unit">
+                        <option value="auto">From file / automatic</option>
+                        <option value="eV">eV</option>
+                        <option value="keV">keV</option>
+                    </select>
+                </label>
+                <label id="scan-selection-wrap" hidden>Measurement scan
+                    <select id="preview-scan" autocomplete="off"></select>
+                </label>
+            </div>
+            <button type="button" id="qc-transmission-preset">Load transmission columns · I0, I1, I2</button>
+            <p id="qc-preset-note" class="athena-hint"></p>
+
+            <div class="athena-signal-tabs" aria-label="Signal to configure">
+                <button type="button" id="qc-sample-tab" aria-pressed="true">Sample μ(E)</button>
+                <button type="button" id="qc-reference-tab" aria-pressed="false">Reference μ(E)</button>
+            </div>
+            <label for="qc-signal-formula">Calculation</label>
+            <select id="qc-signal-formula">
+                <option value="raw">Direct absorption μ(E)</option>
+                <option value="ratio">Numerator / denominator</option>
+                <option value="log_ratio">ln(numerator / denominator)</option>
+                <option value="negative_log_ratio">−ln(numerator / denominator)</option>
+            </select>
+            <div class="athena-scroll" tabindex="0" role="region" aria-label="Column assignments">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Column / dataset</th><th scope="col">Energy</th>
+                            <th scope="col" id="qc-numerator-label">Numerator</th><th scope="col">Denominator</th></tr>
+                    </thead>
+                    <tbody id="qc-column-rows"></tbody>
+                </table>
+            </div>
+            <p class="athena-hint">Energy is sorted and exact duplicates are averaged by RefXAS.</p>
+            <div class="athena-equations" aria-label="Selected signals">
+                <p><strong id="qc-sample-label">Sample</strong> <span id="qc-sample-equation"></span></p>
+                <p><strong>Reference</strong> <span id="qc-reference-equation"></span></p>
+            </div>
+        </div>
+    </section>
+
+    <div class="athena-actions">
+        <button class="athena-primary" type="button" id="apply-columns" disabled>Apply columns</button>
+        <p id="correction-status" class="athena-status" role="status"></p>
+    </div>
+
+    <section class="athena-card" aria-labelledby="qc-preview-title">
+        <h5 id="qc-preview-title">Live preview μ(E)</h5>
+        <div id="qc-preview-manual" hidden>
+            <div class="athena-fields">
+                <label>Display
+                    <select id="qc-plot-signal">
+                        <option value="both">Sample + reference</option>
+                        <option value="sample">Sample</option>
+                        <option value="reference">Reference</option>
+                    </select>
+                </label>
+                <label>Range
+                    <select id="qc-plot-range">
+                        <option value="full">Full scan</option>
+                        <option value="edge">Near strongest slope</option>
+                    </select>
+                </label>
+            </div>
+            <p class="athena-hint">Imported signals before calibration and normalization.</p>
+            <div id="qc-plot-legend" class="athena-legend" aria-label="Plot legend"></div>
+            <div id="column-plot-preview"></div>
+            <p id="column-plot-note" class="athena-hint" role="status"></p>
+        </div>
+        <p id="qc-preview-automatic" class="athena-hint">Select columns manually to see the sample and reference signals here.</p>
+    </section>
+
+    <section class="athena-card" aria-labelledby="qc-file-title">
+        <h5 id="qc-file-title">File contents</h5>
+        <details>
+            <summary id="qc-file-rows-summary">Numeric rows</summary>
+            <div class="athena-scroll" tabindex="0" role="region" aria-label="Numeric rows">
+                <table><thead id="qc-file-columns"></thead><tbody id="qc-file-rows"></tbody></table>
+            </div>
+        </details>
+        <details>
+            <summary>Header / dataset names</summary>
+            <pre id="qc-file-header"></pre>
+        </details>
+    </section>
+</aside>

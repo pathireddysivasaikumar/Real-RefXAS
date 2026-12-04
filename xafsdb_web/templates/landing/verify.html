@@ -288,6 +288,8 @@ a {
 @media(max-width:500px){.correction-fields {grid-template-columns:1fr;}}
 </style>
 
+    <link rel="stylesheet" href="{% static 'css/athena-verify.css' %}">
+
     {% block title %}
         <title>RefXAS - Verify and submit</title>
     {% endblock %}
@@ -308,50 +310,7 @@ a {
                 <div class="preview-layout">
                     {% include 'landing/frank_panel.html' %}
                     {% if column_preview %}
-                    <aside class="column-preview-panel" id="column-correction-panel"
-                           data-apply-url="{% url 'apply_columns' %}" data-scan-url="{% url 'scan_columns' %}">
-                        <div class="panel-heading"><div><h4>Column selection</h4>
-                            <p>Correct the inputs if automatic QC selected the wrong columns.</p></div></div>
-                        <p class="correction-help">Choose the energy, sample and reference signals, then apply the columns. QC processes them automatically.</p>
-                        <label id="scan-selection-wrap" hidden>Measurement scan
-                            <select id="preview-scan" autocomplete="off"></select>
-                        </label>
-                        <p id="file-reading-note" class="preview-metrics"></p>
-                        <div class="correction-fields">
-                            <label>Energy column<select id="preview-energy" autocomplete="off"></select></label>
-                            <label>Energy units<select id="preview-energy-unit"><option value="auto">From file / automatic</option><option value="eV">eV</option><option value="keV">keV</option></select></label>
-                        </div>
-                        <fieldset><legend>Sample</legend>
-                            <label>Signal type<select id="preview-formula">
-                                <option value="raw">Absorption column</option><option value="log_ratio">Transmission: ln(A / B)</option>
-                                <option value="ratio">Intensity ratio: A / B</option><option value="negative_log_ratio">Transmission: -ln(A / B)</option>
-                            </select></label>
-                            <div class="correction-fields">
-                                <label id="sample-a-label"><span>Sample signal A</span><select id="preview-signal-a"></select></label>
-                                <label id="sample-b-label"><span>Sample signal B</span><select id="preview-signal-b"></select></label>
-                            </div>
-                        </fieldset>
-                        <fieldset><legend>Reference</legend>
-                            <label>Reference input<select id="reference-enabled"><option value="no">No separate reference</option><option value="yes">Separate reference signal</option></select></label>
-                            <div id="reference-fields" hidden>
-                                <label>Signal type<select id="reference-formula">
-                                    <option value="raw">Absorption column</option><option value="log_ratio">Transmission: ln(A / B)</option>
-                                    <option value="ratio">Intensity ratio: A / B</option><option value="negative_log_ratio">Transmission: -ln(A / B)</option>
-                                </select></label>
-                                <div class="correction-fields">
-                                    <label id="reference-a-label"><span>Reference signal A</span><select id="reference-a"></select></label>
-                                    <label id="reference-b-label"><span>Reference signal B</span><select id="reference-b"></select></label>
-                                </div>
-                            </div>
-                            <p id="reference-note" class="preview-metrics"></p>
-                        </fieldset>
-                        <p class="preview-metrics">Detector names vary by beamline. Check the file header below to identify the sample and reference channels.</p>
-                        <div id="column-plot-preview" aria-label="Selected column preview"></div>
-                        <p id="column-plot-note" class="preview-metrics" role="status" aria-live="polite"></p>
-                        <div class="correction-actions"><button type="button" id="apply-columns">Apply columns</button>
-                            <button type="button" id="reset-columns">Use automatic columns</button></div>
-                        <p id="correction-status" class="preview-status" role="status" aria-live="polite"></p>
-                    </aside>
+                    {% include 'landing/athena_columns.html' %}
                     {% endif %}
                 </div>
           </form>

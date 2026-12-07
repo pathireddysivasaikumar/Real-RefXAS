@@ -31,7 +31,6 @@ from collections import defaultdict
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
-from shutil import copyfileobj
 from typing import Any, Dict, List, NoReturn, Type
 
 import h5py
@@ -65,6 +64,7 @@ from plugins.read_data import read_data
 from webserver.settings import CONTEXT, EMAIL_HOST_USER
 
 from ._auth_constants import CONFIGURATION
+from .dataset_qc import archive_measurements, qc_text, saved_qc_context, write_qc_output
 from .models import Files
 from .serializers import FileCreateUpdateSerializer, FileSerializer
 from .utils import get_access, get_all_datasets, snake_case_to_title_case, term_checker
@@ -527,30 +527,31 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
         api_instance_dataset = scicat_py.DatasetsApi(api_client)
         dataset_meta = api_instance_dataset.datasets_controller_find_by_id(dataset_id)
 
+        scientific_metadata = dataset_meta.get("scientificMetadata") or {}
+        if dataset_meta.get("isPublished") is not True and scientific_metadata.get("is_approved") is not True:
+            return HttpResponseNotFound("Published dataset not found.")
+
         attachment_response = (
             api_instance_dataset.datasets_controller_find_all_attachments(dataset_id)
         )
 
-        try:
-            raw_data_fig = attachment_response[0].thumbnail
-            normalized_data_fig = attachment_response[1].thumbnail
-            k_fig = attachment_response[2].thumbnail
-            R_fig = attachment_response[3].thumbnail
-        # TODO:
-        except IndexError:
+        qc_context = saved_qc_context(dataset_meta, attachment_response)
+        frank_qc = qc_context["frank_qc"]
+        if not frank_qc and len(attachment_response) < 4:
             return redirect("error")
 
         if request.GET.get("download_zip"):
+            archive_stem = dataset_id.replace("/", "_")
             zip_buffer = BytesIO()
 
             with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
                 # Metadata as JSON
                 metadata_json = json.dumps(dataset_meta, indent=4)
-                zip_file.writestr(f"{dataset_id}_metadata.json", metadata_json)
+                zip_file.writestr(f"{archive_stem}_metadata.json", metadata_json)
 
                 # Metadata as YAML
                 metadata_yaml = yaml.dump(dataset_meta)
-                zip_file.writestr(f"{dataset_id}_metadata.yaml", metadata_yaml)
+                zip_file.writestr(f"{archive_stem}_metadata.yaml", metadata_yaml)
 
                 # Metadata as HDF5
                 hdf5_buffer = BytesIO()
@@ -558,7 +559,7 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
                     for key, value in dataset_meta.items():
                         hf.create_dataset(key, data=str(value))
                 hdf5_buffer.seek(0)
-                zip_file.writestr(f"{dataset_id}_metadata.hdf5", hdf5_buffer.read())
+                zip_file.writestr(f"{archive_stem}_metadata.hdf5", hdf5_buffer.read())
 
                 from datetime import datetime
 
@@ -616,34 +617,19 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
                 # Adding QC section:
                 content_str += "# ----------------------------------------------------\n# ----------------------------"
                 content_str += "\n# *Results quality control*:\n"
-                edge_step = (
-                    dataset_meta["keywords"][0] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"#     - Edge step: {edge_step} a.u. \n"
-                k_max = (
-                    dataset_meta["keywords"][1] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"#     - K-max: {k_max} \u212B\u207B\u00B9 \n"
-                energy_resolution = (
-                    dataset_meta["keywords"][2] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"#     - Energy resolution: {energy_resolution} eV\n"
-                try:
-                    edge_energy = (
-                        dataset_meta["keywords"][3]
-                        if dataset_meta["keywords"]
-                        else "N/A"
-                    )
-                except IndexError:
-                    edge_energy = "N/A"
-                content_str += f"#     - Edge energy: {edge_energy} eV\n"
+                content_str += "\n".join(
+                    f"# {line}" for line in qc_text(dataset_meta, frank_qc).splitlines()
+                ) + "\n"
 
                 # Adding Update info:
                 content_str += "# ----------------------------------------------------\n# ----------------------------"
                 content_str += "\n# *Update / Verification Info*:\n# (The following entries have been altered)\n"
-                updated_sample_info = dataset_meta["history"][0][
-                    "updatedscientificMetadata"
-                ].get("sample_info", {})
+                history = dataset_meta.get("history") or []
+                if isinstance(history, dict):
+                    history = [history]
+                updates = next((entry["updatedscientificMetadata"] for entry in history
+                                if isinstance(entry, dict) and entry.get("updatedscientificMetadata")), {})
+                updated_sample_info = updates.get("sample_info", {})
                 for key, value in updated_sample_info.items():
                     # Convert the key from snake_case to Title Case
                     if value != "":
@@ -673,8 +659,9 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
                 content_str += "# ----------------------------------------------------\n# ----------------------------"
                 content_str += "\n# *Data*:\n"
                 # Assuming content_str and dataset_meta are defined and keywords are stored as JSON strings
-                if len(dataset_meta["keywords"]) > 4:
-                    energy_data = json.loads(dataset_meta["keywords"][4])
+                keywords = dataset_meta.get("keywords") or []
+                if len(keywords) > 4:
+                    energy_data = json.loads(keywords[4])
                     mu_data = (
                         json.loads(dataset_meta["keywords"][5])
                         if len(dataset_meta["keywords"]) > 5
@@ -701,60 +688,17 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
                 else:
                     content_str += "#     - Energy/Mu/Normalized: N/A\n"
 
-                zip_file.writestr(f"{dataset_id}_metaData.txt", content_str)
-
-                # List of your base64 encoded image strings with the prefix
-                encoded_images = [raw_data_fig, normalized_data_fig, k_fig, R_fig]
-
-                for index, encoded_img in enumerate(encoded_images):
-                    if encoded_img:
-                        # Strip the prefix and decode the base64 string to binary data
-                        img_data = base64.b64decode(
-                            encoded_img.split("data:image/jpeg;base64,")[1]
-                        )
-
-                        # Write the decoded image data to the ZIP file as JPEG images
-                        zip_file.writestr(f"plot{index+1}.jpg", img_data)
-
-                # README content:
-                content_text = (
-                    "*Content description:*\n"
-                    "\n"
-                    "This zipfile contains 10 files (including this one):\n"
-                    "\n"
-                    "*1. README_FIRST*\n"
-                    "\n"
-                    "*2. README_ownership_and_usage_notice*\n"
-                    "General information and usage\n"
-                    "\n"
-                    "*3. PID..._metaData.txt*\n"
-                    "Contains all metadata from this dataset - HUMAN READABLE\n"
-                    "+ content of the original datafile - including the values.\n"
-                    "\n"
-                    "*4. PID..._metadata.hdf5*\n"
-                    "Contains all metadata. Format: hdf5 - MACHINE READABLE\n"
-                    "\n"
-                    "*5. PID..._metadata.json*\n"
-                    "Contains all metadata. Format: json - MACHINE READABLE\n"
-                    "\n"
-                    "*6. PID..._metadata.yaml*\n"
-                    "Contains all metadata. Format: yaml - MACHINE READABLE\n"
-                    "\n"
-                    "*7. plot1.jpg*\n"
-                    "JPEG image of the Raw XAFS\n"
-                    "\n"
-                    "*8. plot2.jpg*\n"
-                    "JPEG image of the Normalized XAFS\n"
-                    "\n"
-                    "*9. plot3.jpg*\n"
-                    "JPEG image of Chi(k)\n"
-                    "\n"
-                    "*9. plot4.jpg*\n"
-                    "JPEG image of Chi(R)\n"
-                    "\n"
-                    "NOTE: The size of all image windows can be changed!"
+                content_str += "\n" + archive_measurements(zip_file, dataset_id) + "\n"
+                zip_file.writestr(f"{archive_stem}_metaData.txt", content_str)
+                write_qc_output(zip_file, qc_context)
+                zip_file.writestr(
+                    "README_FIRST.txt",
+                    "This archive contains dataset metadata (JSON, YAML, HDF5 and text).\n"
+                    "raw/ contains original uploaded measurements when available.\n"
+                    "results.json contains the saved QC and calibration when available.\n"
+                    "Plots 1–4 show raw absorption, normalized edge, EXAFS and Fourier magnitude.\n"
+                    "Plot 5 shows the imported sample and reference signals when available.\n",
                 )
-                zip_file.writestr("README_FIRST.txt", content_text)
 
                 # Ownership and usage notice text
                 notice_text = (
@@ -772,10 +716,8 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
             response = HttpResponse(zip_buffer, content_type="application/zip")
             response[
                 "Content-Disposition"
-            ] = f'attachment; filename="{dataset_id}_plots_and_meta_data.zip"'
+            ] = f'attachment; filename="{archive_stem}_plots_and_meta_data.zip"'
             return response
-
-        item_list: List[Dict[str, str]] = Files.objects.filter(dataset_id=dataset_id)
 
         # Check if beamline exits
         api_instance_dataset = scicat_py.InstrumentsApi(api_client)
@@ -810,12 +752,7 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
         "landing/base.html",
         {
             "dataset_meta": dataset_meta,
-            "raw_data_fig": raw_data_fig,
-            "normalized_data_fig": normalized_data_fig,
-            "k_fig": k_fig,
-            "R_fig": R_fig,
-            "item_list": item_list,
-            # "beamline_name": beamline_name,
+            **qc_context,
             "all_beamline_data": all_beamline_data,
         },
     )
@@ -903,8 +840,6 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
         in the database. Proper error handling must be in place to manage cases where the dataset
         ID might be incorrect or the dataset does not exist.
     """
-    from plugins.frank_preview import IMPORTED_PLOT, QC_PLOTS, QC_PLOT_LABELS
-
     with scicat_py.ApiClient(configuration=CONFIGURATION) as api_client:
         access_token = get_access()
         api_client.configuration.access_token = access_token
@@ -916,38 +851,23 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
             api_instance_dataset.datasets_controller_find_all_attachments(dataset_id)
         )
 
-        frank_qc = (dataset_meta.get("scientificMetadata") or {}).get("QC")
-        frank_plots = []
-        imported_signals_fig = None
-        if frank_qc:
-            thumbnails = {attachment.caption: attachment.thumbnail for attachment in attachment_response}
-            captions = [caption for _, caption in QC_PLOTS]
-            raw_data_fig, normalized_data_fig, k_fig, R_fig = (
-                thumbnails.get(caption) for caption in captions
-            )
-            imported_signals_fig = thumbnails.get(IMPORTED_PLOT)
-            frank_plots = [
-                {"label": QC_PLOT_LABELS.get(caption, caption), "url": thumbnails.get(caption)}
-                for caption in (IMPORTED_PLOT, *captions)
-            ]
-        else:
-            if len(attachment_response) < 4:
-                return redirect("error")
-            raw_data_fig, normalized_data_fig, k_fig, R_fig = (
-                attachment.thumbnail for attachment in attachment_response[:4]
-            )
+        qc_context = saved_qc_context(dataset_meta, attachment_response)
+        frank_qc = qc_context["frank_qc"]
+        if not frank_qc and len(attachment_response) < 4:
+            return redirect("error")
 
         if request.GET.get("download_zip"):
+            archive_stem = dataset_id.replace("/", "_")
             zip_buffer = BytesIO()
 
             with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
                 # Metadata as JSON
                 metadata_json = json.dumps(dataset_meta, indent=4)
-                zip_file.writestr(f"{dataset_id}_metadata.json", metadata_json)
+                zip_file.writestr(f"{archive_stem}_metadata.json", metadata_json)
 
                 # Metadata as YAML
                 metadata_yaml = yaml.dump(dataset_meta)
-                zip_file.writestr(f"{dataset_id}_metadata.yaml", metadata_yaml)
+                zip_file.writestr(f"{archive_stem}_metadata.yaml", metadata_yaml)
 
                 # Metadata as HDF5
                 hdf5_buffer = BytesIO()
@@ -955,7 +875,7 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                     for key, value in dataset_meta.items():
                         hf.create_dataset(key, data=str(value))
                 hdf5_buffer.seek(0)
-                zip_file.writestr(f"{dataset_id}_metadata.hdf5", hdf5_buffer.read())
+                zip_file.writestr(f"{archive_stem}_metadata.hdf5", hdf5_buffer.read())
 
                 # Detailed Metadata as Text
                 # Adding Sample Info section:
@@ -1000,56 +920,10 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                 # Adding QC section:
                 content_str += "----------------------------------------------------\n----------------------------"
                 content_str += "\n*Results quality control*:\n"
-                edge_step = (
-                    dataset_meta["keywords"][0] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"    - Edge step: {edge_step}\n"
-                k_max = (
-                    dataset_meta["keywords"][1] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"    - K-max: {k_max}\n"
-                energy_resolution = (
-                    dataset_meta["keywords"][2] if dataset_meta["keywords"] else "N/A"
-                )
-                content_str += f"    - Energy resolution: {energy_resolution}\n"
-                try:
-                    edge_energy = (
-                        dataset_meta["keywords"][3]
-                        if dataset_meta["keywords"]
-                        else "N/A"
-                    )
-                except IndexError:
-                    edge_energy = "N/A"
-                content_str += f"    - Edge energy: {edge_energy}\n"
-
-                for item in Files.objects.filter(dataset_id=dataset_id):
-                    if not item.file:
-                        continue
-                    filename = Path(item.file.name).name
-                    with item.file.open("rb") as measurement:
-                        if Path(filename).suffix.lower() in {".h5", ".hdf", ".hdf5", ".nxs"}:
-                            archive_name = f"raw/{filename}"
-                            with zip_file.open(archive_name, "w") as archive_file:
-                                copyfileobj(measurement, archive_file)
-                            content_str += f"\nOriginal measurement: {archive_name}\n"
-                        else:
-                            file_content = measurement.read().decode("utf-8", errors="replace")
-                            content_str += f"\nContent of {item.file_name}:\n{file_content}\n"
-
-                zip_file.writestr(f"{dataset_id}_metaData.txt", content_str)
-
-                # List of your base64 encoded image strings with the prefix
-                encoded_images = [raw_data_fig, normalized_data_fig, k_fig, R_fig, imported_signals_fig]
-
-                for index, encoded_img in enumerate(encoded_images):
-                    if encoded_img:
-                        # Strip the prefix and decode the base64 string to binary data
-                        img_data = base64.b64decode(
-                            encoded_img.split("data:image/jpeg;base64,")[1]
-                        )
-
-                        # Write the decoded image data to the ZIP file as JPEG images
-                        zip_file.writestr(f"plot{index+1}.jpg", img_data)
+                content_str += qc_text(dataset_meta, frank_qc) + "\n"
+                content_str += "\n" + archive_measurements(zip_file, dataset_id, include_text=True) + "\n"
+                zip_file.writestr(f"{archive_stem}_metaData.txt", content_str)
+                write_qc_output(zip_file, qc_context)
 
                 # README content:
                 content_text = (
@@ -1064,7 +938,7 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                     "\n"
                     "*3. PID..._metaData.txt*\n"
                     "Contains all metadata from this dataset - HUMAN READABLE\n"
-                    "Text measurements are included here. Binary measurements are in raw/.\n"
+                    "Original measurements are in raw/. Text measurements are also included here.\n"
                     "\n"
                     "*4. PID..._metadata.hdf5*\n"
                     "Contains all metadata. Format: hdf5 - MACHINE READABLE\n"
@@ -1089,6 +963,7 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                     "\n"
                     "*11. plot5.jpg*\n"
                     "JPEG image of the imported signals before calibration, when recorded.\n"
+                    "results.json contains the saved QC and calibration when available.\n"
                 )
                 zip_file.writestr("README_FIRST.txt", content_text)
 
@@ -1108,23 +983,15 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
             response = HttpResponse(zip_buffer, content_type="application/zip")
             response[
                 "Content-Disposition"
-            ] = f'attachment; filename="{dataset_id}_plots_and_meta_data.zip"'
+            ] = f'attachment; filename="{archive_stem}_plots_and_meta_data.zip"'
             return response
-
-        item_list: List[Dict[str, str]] = Files.objects.filter(dataset_id=dataset_id)
 
     return render(
         request,
         "landing/base_curator.html",
         {
             "dataset_meta": dataset_meta,
-            "frank_qc": frank_qc,
-            "frank_plots": frank_plots,
-            "imported_signals_fig": imported_signals_fig,
-            "raw_data_fig": raw_data_fig,
-            "normalized_data_fig": normalized_data_fig,
-            "k_fig": k_fig,
-            "R_fig": R_fig,
+            **qc_context,
         },
     )
 

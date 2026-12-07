@@ -1,9 +1,5 @@
-<section class="curator-qc" aria-labelledby="curator-qc-title">
-    <h2 id="curator-qc-title">Frank QC report</h2>
-    <p><strong>{{ frank_qc.status }}</strong>{% if frank_qc.qc_version %} · {{ frank_qc.qc_version }}{% endif %}</p>
-
     {% with calibration=frank_qc.energy_calibration %}
-    <table class="curator-qc-table">
+    <table class="qc-report-table">
         <caption>Energy &amp; calibration</caption>
         <tbody>
             <tr><th scope="row">Detected absorption edge</th><td>{{ calibration.detected_edge }}</td></tr>
@@ -18,10 +14,13 @@
     {% endwith %}
 
     {% with checks=frank_qc.checks sampling=frank_qc.energy_sampling %}
-    <table class="curator-qc-table">
+    <table class="qc-report-table">
         <caption>QC metrics</caption>
         <thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Check</th></tr></thead>
         <tbody>
+            {% if frank_qc.beamline %}
+            <tr><th scope="row">Beamline or import method</th><td>{{ frank_qc.beamline }}</td><td></td></tr>
+            {% endif %}
             <tr><th scope="row">Edge step</th><td>{{ checks.edge_step.value|floatformat:"5u" }} a.u.</td><td>{{ checks.edge_step.passed|yesno:"PASS,REVIEW" }}</td></tr>
             <tr><th scope="row">First interval after preprocessing</th><td>{{ checks.energy_resolution.value|floatformat:"6u" }} eV</td><td>{{ checks.energy_resolution.passed|yesno:"PASS,REVIEW" }}</td></tr>
             <tr><th scope="row">Available k endpoint</th><td>{{ checks.k_max.value|floatformat:"2u" }} Å⁻¹</td><td>{{ checks.k_max.passed|yesno:"PASS,REVIEW" }}</td></tr>
@@ -37,13 +36,3 @@
         </tbody>
     </table>
     {% endwith %}
-
-    <div class="curator-qc-plots">
-        {% for plot in frank_plots %}
-        <figure>
-            {% if plot.url %}<img src="{{ plot.url }}" alt="{{ plot.label }}">{% endif %}
-            <figcaption>{{ plot.label }}{% if not plot.url %} · Unavailable{% endif %}</figcaption>
-        </figure>
-        {% endfor %}
-    </div>
-</section>

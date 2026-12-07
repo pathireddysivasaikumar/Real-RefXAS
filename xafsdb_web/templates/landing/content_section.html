@@ -3,15 +3,7 @@
 
      <head>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-        <!-- Load Plotly CDN -->
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-        <style>
-            #plotly-plot {
-                display: flex;
-                justify-content: center;
-                align-items: center;
-            }
-        </style>
+        <link rel="stylesheet" href="{% static 'css/qc-report.css' %}">
     </head>
 
 
@@ -24,6 +16,9 @@
         </h2>
 
         <body>
+            {% if frank_qc %}
+                {% include "landing/qc_report.html" %}
+            {% else %}
             <div>
                 <div class="mySlides">
                   <br>
@@ -56,70 +51,7 @@
               <span class="dot" onclick="currentSlide(4)"></span>
             </div>
 
-            <!-- Interactive Plotly Plot -->
-            <div class="plot-container">
-                <h3>Interactive Plot</h3>
-                <!-- Plotly plot container -->
-                <div id="plotly-plot"></div>
-            </div>
-
-            <script>
-                // Extract data from Django context
-                const energyData = {{ dataset_meta.keywords.4|safe }};
-                const muData = {{ dataset_meta.keywords.5|default:"[]"|safe }};
-                const flatData = {{ dataset_meta.keywords.6|default:"[]"|safe }};
-
-                // Prepare Plotly data
-                var trace1 = {
-                    x: energyData,
-                    y: muData,
-                    mode: 'lines+markers',
-                    name: 'Mu Data',
-                    line: { width: 0.7, color: 'black' },
-                    marker: { size: 3 }
-                };
-
-                var trace2 = {
-                    x: energyData,
-                    y: flatData,
-                    mode: 'lines+markers',
-                    name: 'Normalized Data',
-                    line: { width: 0.7, color: 'green' },
-                    marker: { size: 3 }
-                };
-
-                var data = [trace1, trace2];
-
-                var layout = {
-                    width: 1000,
-                    height: 625,
-                    title: '{{ dataset_meta.datasetName }}',
-                    xaxis: {
-                        title: 'Energy | eV',
-                        ticks: 'inside',
-                        mirror: 'ticks',
-                        showgrid: true,
-                        gridwidth: 1,
-                        minor: {
-                            showgrid: true,
-                            gridwidth: 0.5
-                        }
-                    },
-                    yaxis: {
-                        title: '&#x3BC;(E) | a.u.',
-                        ticks: 'inside',
-                        mirror: 'ticks',
-                        showgrid: true,
-                        gridwidth: 1,
-                        minor: {
-                            showgrid: true,
-                            gridwidth: 0.5
-                        }
-                    },
-                    responsive: true
-                };
-                Plotly.newPlot('plotly-plot', data, layout);
-            </script>
+            {% endif %}
           </body>
 
         <div>
@@ -312,6 +244,7 @@
                 </tbody>
             </table>
 
+            {% if not frank_qc %}
             <table id="datatablesSimple">
                 <caption class="table-title">Scientific metadata* </caption>
                 <thead>
@@ -372,6 +305,7 @@
                 </tbody>
             </table>
             *For further explanation, please consult our <a href="https://san-wierpa.github.io/xafsdb4daphne/" target="_blank">documentation</a>
+            {% endif %}
 
         </div>
 
@@ -386,7 +320,7 @@
         <tbody>
             <tr>
                 <td><a href="?download_zip=true">Download this work (ZIP)</a></td>
-                <td>Description, metadata (json, yaml, hdf5), data and 4 plots.</td>
+                <td>Description, metadata (json, yaml, hdf5), data, the original measurement and saved QC output when available.</td>
             </tr>
             <!--<tr>
                 <td> {{ dataset_meta.datasetName|slice:":15" }}_metadata.json </td>
@@ -427,4 +361,6 @@
 </div>
 </div>
 <script src="{% static 'js/app.js' %}" type="text/javascript"></script>
+{% if not frank_qc %}
 <script src="{% static 'js/content_imgslider.js' %}" type="text/javascript"></script>
+{% endif %}

@@ -51,14 +51,14 @@
     }
 
     function canRun() {
-        return manual && columnsReady && !busy && hasColumn(selection.energy) && signalReady('sample') &&
-            (selection.reference_enabled !== 'yes' || signalReady('reference'));
+        return columnsReady && !busy && (!manual || (hasColumn(selection.energy) && signalReady('sample') &&
+            (selection.reference_enabled !== 'yes' || signalReady('reference'))));
     }
 
     function buttons() {
         submit.disabled = !confirmed || busy || !columnsReady;
         apply.disabled = !canRun();
-        apply.textContent = busy ? 'Running QC…' : 'Apply columns';
+        apply.textContent = busy ? 'Running QC…' : 'Run QC';
     }
 
     function dirty() {
@@ -67,7 +67,7 @@
         busy = false;
         confirmed = false;
         byId('qc-confirmation').value = '';
-        message('Apply columns to update the QC plots and confirm your selection before submitting.');
+        message('Run QC to update the results and confirm your selection before submitting.');
         buttons();
     }
 
@@ -270,7 +270,7 @@
             legend.append(item);
         }
         note.textContent = preview.original_points > preview.displayed_points ?
-            'Preview uses sampled rows. QC uses the full measurement.' : 'Apply columns to run QC on the full measurement.';
+            'Preview uses sampled rows. QC uses the full measurement.' : 'Run QC to process the full measurement.';
     }
 
     function transmissionColumns() {
@@ -350,8 +350,8 @@
         byId('qc-confirmation').value = initial.confirmation || '';
         confirmed = Boolean(initial.ready);
         syncMode();
-        message(confirmed ? 'Automatic columns confirmed. You can submit or select columns manually.' :
-            'Automatic QC is unavailable. Select and apply columns before submitting.', confirmed);
+        message(confirmed ? 'Automatic QC results are shown on the left.' :
+            'Automatic QC is unavailable. Select columns manually and run QC.', confirmed);
         buttons();
     }
 
@@ -438,7 +438,7 @@
             if (!response.ok) throw new Error(data.error || 'This scan could not be read.');
             columnsReady = true;
             fillColumns(data);
-            message('Review the selected scan and apply its columns.');
+            message('Review the selected scan and run QC.');
         } catch (error) {
             if (request === scanGeneration) message(error.message);
         } finally {
@@ -453,12 +453,14 @@
         buttons();
         const request = ++generation;
         controller = new AbortController();
+        const runManual = manual;
         const chosen = Object.fromEntries(Object.keys(uploadFields).map(key => [key, selection[key] ?? '']));
         chosen.scan = scan.value || '0';
         chosen.energy_unit = units.value;
         const body = uploadBody();
-        Object.entries(chosen).forEach(([key, value]) => body.set(key, value));
-        body.set('Source', byId('Source').value);
+        body.set('mode', runManual ? 'manual' : 'automatic');
+        if (runManual) Object.entries(chosen).forEach(([key, value]) => body.set(key, value));
+        body.set('Source', runManual ? byId('Source').value : initial.source || byId('Source').value);
         body.set('Element', manualEdge ? byId('Element').value : '');
         body.set('Edge', manualEdge ? byId('Edge').value : '');
         message('Running QC…');
@@ -469,7 +471,7 @@
             if (!response.ok) throw new Error(value.error || 'QC could not be completed. Review the columns.');
             byId('frank-qc-panel').outerHTML = value.html;
             for (const [key, id] of Object.entries(uploadFields)) byId(id).value = chosen[key];
-            byId('qc-use-column-selection').value = 'yes';
+            byId('qc-use-column-selection').value = runManual ? 'yes' : 'no';
             byId('qc-confirmation').value = value.confirmation;
             byId('qc-range-min').value = value.energy_min;
             byId('qc-range-max').value = value.energy_max;
@@ -477,7 +479,11 @@
             setMetadata('Element', value.element);
             setMetadata('Edge', value.edge);
             confirmed = true;
-            message('QC plots updated. Submission will use the applied columns.', true);
+            message('QC is complete. Updated plots and calibration are shown on the left.', true);
+            const results = byId('frank-qc-panel');
+            const details = results.querySelector('.upload-qc-report');
+            if (details) details.open = true;
+            results.focus();
         } catch (error) {
             if (request === generation && error.name !== 'AbortError') message(error.message);
         } finally {
@@ -491,7 +497,7 @@
     form.addEventListener('submit', event => {
         if (!confirmed || busy || !columnsReady) {
             event.preventDefault();
-            message('Apply the current columns before submitting.');
+            message('Run QC on the current columns before submitting.');
         }
     });
     restoreAutomatic();

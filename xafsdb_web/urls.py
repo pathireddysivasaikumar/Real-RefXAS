@@ -38,7 +38,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("dataset/list", views.dataset_list, name="dataset_list"),
     path(
-        "dataset/details/<str:dataset_id>",
+        "dataset/details/<path:dataset_id>",
         views.dataset_details,
         name="dataset_details",
     ),

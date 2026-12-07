@@ -1,7 +1,14 @@
-<div class="raw-preview-card" id="frank-qc-panel">
+<div class="raw-preview-card" id="frank-qc-panel" tabindex="-1" role="region" aria-label="QC results">
     <div class="panel-heading"><div><h4>Quality control</h4><p>{{ frank_qc.input_label|default:'Automatic columns' }} · Standard QC settings</p></div>
     {% if frank_qc.available %}<span class="preview-badge qc-{{ frank_qc.report.status }}">{{ frank_qc.report.status }}</span>{% endif %}</div>
     {% if frank_qc.available %}
+    {% if frank_qc.report.energy_calibration %}
+    <p>Calibrated sample E₀: <strong>{{ frank_qc.report.energy_calibration.sample_e0_eV|floatformat:"6u" }} eV</strong></p>
+    {% endif %}
     <div class="frank-plots">{% for plot in frank_qc.plots %}<figure><a href="{{ plot.url }}" target="_blank" rel="noopener"><img src="{{ plot.url }}" alt="{{ plot.label }} - QC"></a><figcaption>{{ plot.label }}</figcaption></figure>{% endfor %}</div>
+    <details class="upload-qc-report">
+        <summary>QC metrics and calibration</summary>
+        {% include 'landing/qc_report_metrics.html' with frank_qc=frank_qc.report only %}
+    </details>
     {% else %}<p class="preview-status review">{{ frank_qc.error }}</p>{% endif %}
 </div>

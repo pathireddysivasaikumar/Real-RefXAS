@@ -3,52 +3,8 @@
 
      <head>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-        <!-- Load Plotly CDN -->
-        <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-
+        <link rel="stylesheet" href="{% static 'css/qc-report.css' %}">
         <style>
-            #plotly-plot {
-                display: flex;
-                justify-content: center;
-                align-items: center;
-            }
-            .curator-qc {
-                margin: 1rem 0 2rem;
-            }
-            .curator-qc-table {
-                width: 100%;
-                margin: 1rem 0;
-                border-collapse: collapse;
-            }
-            .curator-qc-table caption {
-                text-align: left;
-                font-weight: 600;
-            }
-            .curator-qc-table th,
-            .curator-qc-table td {
-                padding: .45rem;
-                border-bottom: 1px solid #d6dee7;
-                text-align: left;
-                overflow-wrap: anywhere;
-            }
-            .curator-qc-plots {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: .75rem;
-            }
-            .curator-qc-plots figure {
-                margin: 0;
-                padding: .5rem;
-                border: 1px solid #d6dee7;
-            }
-            .curator-qc-plots img {
-                display: block;
-                width: 100%;
-                height: auto;
-            }
-            @media (max-width: 680px) {
-                .curator-qc-plots { grid-template-columns: 1fr; }
-            }
             .logo_curator {
                 font-size: 30px;
                 color: #0000FF;
@@ -142,7 +98,7 @@
 
         <body>
             {% if frank_qc %}
-                {% include "landing/frank_curator_report.html" %}
+                {% include "landing/qc_report.html" %}
             {% else %}
             <div>
                 <div class="mySlides">
@@ -173,70 +129,6 @@
 
 
             {% endif %}
-            <!-- Interactive Plotly Plot -->
-            <div class="plot-container">
-                <h3>Interactive Plot</h3>
-                <!-- Plotly plot container -->
-                <div id="plotly-plot"></div>
-            </div>
-
-            <script>
-                // Extract data from Django context
-                const energyData = {{ dataset_meta.keywords.4|safe }};
-                const muData = {{ dataset_meta.keywords.5|default:"[]"|safe }};
-                const flatData = {{ dataset_meta.keywords.6|default:"[]"|safe }};
-
-                // Prepare Plotly data
-                var trace1 = {
-                    x: energyData,
-                    y: muData,
-                    mode: 'lines+markers',
-                    name: 'Mu Data',
-                    line: { width: 0.7, color: 'black' },
-                    marker: { size: 3 }
-                };
-
-                var trace2 = {
-                    x: energyData,
-                    y: flatData,
-                    mode: 'lines+markers',
-                    name: 'Normalized Data',
-                    line: { width: 0.7, color: 'green' },
-                    marker: { size: 3 }
-                };
-
-                var data = [trace1, trace2];
-
-                var layout = {
-                    width: 1000,
-                    height: 625,
-                    title: '{{ dataset_meta.datasetName }}',
-                    xaxis: {
-                        title: 'Energy | eV',
-                        ticks: 'inside',
-                        mirror: 'ticks',
-                        showgrid: true,
-                        gridwidth: 1,
-                        minor: {
-                            showgrid: true,
-                            gridwidth: 0.5
-                        }
-                    },
-                    yaxis: {
-                        title: '&#x3BC;(E) | a.u.',
-                        ticks: 'inside',
-                        mirror: 'ticks',
-                        showgrid: true,
-                        gridwidth: 1,
-                        minor: {
-                            showgrid: true,
-                            gridwidth: 0.5
-                        }
-                    },
-                    responsive: true
-                };
-                Plotly.newPlot('plotly-plot', data, layout);
-            </script>
           </body>
 
         <div>
@@ -492,7 +384,7 @@
                 <tbody>
                     <tr>
                         <td><a class="download_curator" href="?download_zip=true">Download this work (ZIP)</a></td>
-                        <td>Description, metadata (json, yaml, hdf5), data and saved QC plots.</td>
+                        <td>Description, metadata (json, yaml, hdf5), the original measurement and saved QC output.</td>
                     </tr>
                 </tbody>
             </table>

@@ -1,0 +1,14 @@
+<section class="qc-report" aria-labelledby="qc-report-title">
+    <h2 id="qc-report-title">QC report</h2>
+    <p><strong>{{ frank_qc.status }}</strong></p>
+    {% include 'landing/qc_report_metrics.html' %}
+
+    <div class="qc-report-plots">
+        {% for plot in frank_plots %}
+        <figure>
+            {% if plot.url %}<img src="{{ plot.url }}" alt="{{ plot.label }}">{% endif %}
+            <figcaption>{{ plot.label }}{% if not plot.url %} · Unavailable{% endif %}</figcaption>
+        </figure>
+        {% endfor %}
+    </div>
+</section>

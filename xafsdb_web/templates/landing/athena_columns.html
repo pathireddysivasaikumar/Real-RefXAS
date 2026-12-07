@@ -2,13 +2,13 @@
        data-apply-url="{% url 'apply_columns' %}" data-scan-url="{% url 'scan_columns' %}">
     <header class="athena-header">
         <h4 id="qc-columns-title">Column selection</h4>
-        <p>Preview column changes before applying them to QC.</p>
+        <p>Choose how to read the measurement, then run QC to update the results on the left.</p>
     </header>
 
     <section class="athena-card" aria-labelledby="qc-import-title">
         <h5 id="qc-import-title">Import method</h5>
         <div class="athena-options">
-            <label><input type="radio" name="qc-import-mode" value="automatic" checked> Original automatic reader</label>
+            <label><input type="radio" name="qc-import-mode" value="automatic" checked> Automatic column selection</label>
             <label><input type="radio" name="qc-import-mode" value="manual"> Select columns manually</label>
         </div>
         <p id="file-reading-note" class="athena-hint"></p>
@@ -65,7 +65,7 @@
     </section>
 
     <div class="athena-actions">
-        <button class="athena-primary" type="button" id="apply-columns" disabled>Apply columns</button>
+        <button class="athena-primary" type="button" id="apply-columns" disabled>Run QC</button>
         <p id="correction-status" class="athena-status" role="status"></p>
     </div>
 

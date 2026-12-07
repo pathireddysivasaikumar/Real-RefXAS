@@ -15,7 +15,7 @@ from django.template.loader import render_to_string
 def apply_columns_view(request):
     filename=Path(request.POST.get('dataset_name','')).name
     if not filename:return JsonResponse({'error':'Upload a measurement first.'},status=400)
-    selection=selection_from_request(request.POST)
+    selection = None if request.POST.get("mode") == "automatic" else selection_from_request(request.POST)
     from plugins.column_correction import pending_upload_path
     try:
         path = pending_upload_path(request, filename)

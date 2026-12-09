@@ -2,17 +2,19 @@
 import base64
 import json
 import logging
+import math
+from datetime import datetime, timezone
 from pathlib import Path
 from shutil import copyfileobj
 
 from plugins.frank_preview import IMPORTED_PLOT, QC_PLOTS, QC_PLOT_LABELS
 
 from .models import Files
+from .utils import snake_case_to_title_case
 
 logger = logging.getLogger(__name__)
 PLOT_KEYS = ("raw_data_fig", "normalized_data_fig", "k_fig", "R_fig", "imported_signals_fig")
 PLOT_CAPTIONS = (*(caption for _, caption in QC_PLOTS), IMPORTED_PLOT)
-BINARY_SUFFIXES = {".h5", ".hdf", ".hdf5", ".nxs"}
 
 
 def saved_qc_context(dataset, attachments):
@@ -40,8 +42,7 @@ def write_qc_output(archive, context):
             archive.writestr(f"plot{index}.jpg", base64.b64decode(plot.split(",", 1)[1]))
 
 
-def archive_measurements(archive, dataset_id, *, include_text=False):
-    descriptions = []
+def archive_measurements(archive, dataset_id):
     used_names = set()
     for item in Files.objects.filter(dataset_id=dataset_id).order_by("pk"):
         if not item.file:
@@ -59,12 +60,6 @@ def archive_measurements(archive, dataset_id, *, include_text=False):
             logger.warning("Original measurement missing for dataset %s: %s", dataset_id, filename)
             continue
         used_names.add(archive_name.casefold())
-        descriptions.append(f"Original measurement: {archive_name}")
-        if include_text and Path(filename).suffix.lower() not in BINARY_SUFFIXES:
-            with item.file.open("rb") as measurement:
-                descriptions.append(f"Content of {item.file_name}:\n" +
-                                    measurement.read().decode("utf-8", errors="replace"))
-    return "\n".join(descriptions) if descriptions else "Original measurement unavailable."
 
 
 def qc_text(dataset, report):
@@ -98,3 +93,74 @@ def qc_text(dataset, report):
             verdict = "PASS" if checks[key]["passed"] else "REVIEW"
             lines.append(f"{label}: {checks[key]['value']} {unit} ({verdict})")
     return "\n".join(lines)
+
+
+def _metadata_fields(fields):
+    for key, value in (fields or {}).items():
+        value = " ".join(line.strip() for line in str(value).splitlines() if line.strip())
+        yield f"    - {snake_case_to_title_case(key)}: {value}".rstrip()
+
+
+def _spectrum_column(keywords, index):
+    if index >= len(keywords):
+        return []
+    try:
+        values = json.loads(keywords[index])
+    except (TypeError, ValueError):
+        return []
+    if isinstance(values, list) and all(type(value) in (int, float) and math.isfinite(value) for value in values):
+        return values
+    return []
+
+
+def analysis_text(dataset, report):
+    """Write a contiguous comment header followed by the stored numeric spectrum."""
+    metadata = dataset.get("scientificMetadata") or {}
+    history = dataset.get("history") or []
+    if isinstance(history, dict):
+        history = [history]
+    updates = next((entry["updatedscientificMetadata"] for entry in history
+                    if isinstance(entry, dict) and entry.get("updatedscientificMetadata")), {})
+    header = [
+        "This file is provided by *RefXAS* database under DAPHNE4NFDI.",
+        "For more information, go to http://xafsdb.ddns.net",
+        "or contact: paripsa@uni-wuppertal.de",
+        f"Download: {datetime.now(timezone.utc):%m/%d/%Y %H:%M:%S UTC}",
+    ]
+    divider = "-" * 52
+    header.extend(("*Sample Info*:", *_metadata_fields({
+        "id": dataset.get("id", "N/A"),
+        "dataset_name": dataset.get("datasetName", "N/A"),
+        **(metadata.get("sample_info") or {}),
+    }), divider))
+    header.extend(("*Bibliography*:", *_metadata_fields({
+        "contact_person": dataset.get("owner", "N/A"),
+        "institute": dataset.get("ownerGroup", "N/A"),
+        "contact_email": dataset.get("contactEmail", "N/A"),
+        **(metadata.get("bibliography") or {}),
+    }), divider))
+    header.extend(("*Instrument*:", *_metadata_fields(metadata.get("instrument")), divider))
+    header.extend(("*Results quality control*:", *qc_text(dataset, report).splitlines(), divider))
+    header.extend(("*Update / Verification Info*:", "(The following entries have been altered)"))
+    for section in ("sample_info", "bibliography", "instrument"):
+        header.extend(_metadata_fields({key: value for key, value in (updates.get(section) or {}).items()
+                                        if value not in (None, "")}))
+    header.extend((*_metadata_fields({"updated_by": dataset.get("updatedBy", "N/A")}), divider, "*Data*:"))
+
+    keywords = dataset.get("keywords") or []
+    energy = _spectrum_column(keywords, 4)
+    mu = _spectrum_column(keywords, 5)
+    normalized = _spectrum_column(keywords, 6)
+    if energy and len(energy) == len(mu):
+        columns = (energy, mu)
+        labels = "Energy, Mu:"
+        if len(normalized) == len(energy):
+            columns += (normalized,)
+            labels = "Energy, Mu, Normalized:"
+        header.append(labels)
+        rows = (" ".join(map(str, row)) for row in zip(*columns))
+    else:
+        header.append("Stored spectrum unavailable.")
+        rows = ()
+    comments = (f"# {line}" for entry in header for line in entry.splitlines() if line.strip())
+    return "\n".join((*comments, *rows)) + "\n"

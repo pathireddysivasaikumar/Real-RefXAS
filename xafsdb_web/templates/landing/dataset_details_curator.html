@@ -216,11 +216,11 @@
                         <table id="table_detail" >
                         {% if dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_id and dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_id != dataset_meta.scientificMetadata.sample_info.sample_id %}
                             <tr>
-                                <td> Sample ID: {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_id }}</td>
+                                <td> Sample ID: {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_id|urlize }}</td>
                             </tr>
                         {% else %}
                             <tr>
-                                <td> Sample ID: {{ dataset_meta.scientificMetadata.sample_info.sample_id }}</td>
+                                <td> Sample ID: {{ dataset_meta.scientificMetadata.sample_info.sample_id|urlize }}</td>
                             </tr>
                         {% endif %}
                         </table>
@@ -286,7 +286,7 @@
                 <thead>
                         <tr>
                         <th>DOI</th>
-                        <th>Owner</th>
+                        <th>Contact person</th>
                         <th>Institute</th>
                         <th>Contact Mail</th>
                         <th>Reference</th>

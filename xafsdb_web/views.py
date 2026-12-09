@@ -29,7 +29,6 @@ import re  # Regular expression module
 import zipfile
 from collections import defaultdict
 from io import BytesIO
-from itertools import zip_longest
 from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Type
 
@@ -64,10 +63,10 @@ from plugins.read_data import read_data
 from webserver.settings import CONTEXT, EMAIL_HOST_USER
 
 from ._auth_constants import CONFIGURATION
-from .dataset_qc import archive_measurements, qc_text, saved_qc_context, write_qc_output
+from .dataset_qc import analysis_text, archive_measurements, saved_qc_context, write_qc_output
 from .models import Files
 from .serializers import FileCreateUpdateSerializer, FileSerializer
-from .utils import get_access, get_all_datasets, snake_case_to_title_case, term_checker
+from .utils import get_access, get_all_datasets, term_checker
 
 
 def beamline_details(request, beamline_id: str) -> HttpResponse:
@@ -561,139 +560,13 @@ def dataset_details(request, dataset_id: str) -> HttpResponse:
                 hdf5_buffer.seek(0)
                 zip_file.writestr(f"{archive_stem}_metadata.hdf5", hdf5_buffer.read())
 
-                from datetime import datetime
-
-                # Get the current date and time
-                current_datetime = datetime.now()
-
-                # Format the date and time as MM/DD/YYYY and time in UTC
-                formatted_datetime = current_datetime.strftime('%m/%d/%Y %H:%M:%S UTC')
-
-                # Start building the content string with the header, date, and time
-                content_str = "# This file is provided by *RefXAS* database under DAPHNE4NFDI.\n"
-                content_str += "# For more information, go to http://xafsdb.ddns.net\n"
-                content_str += "# or contact: paripsa@uni-wuppertal.de\n"
-                content_str += f"# Download: {formatted_datetime}\n"
-                # Detailed Metadata as Text
-                # Adding Sample Info section:
-                content_str += "\n# *Sample Info*:\n"
-                content_str += f"#     - ID: {dataset_meta.get('id', 'N/A')}\n"
-                content_str += (
-                    f"#     - Dataset Name: {dataset_meta.get('datasetName', 'N/A')}\n"
-                )
-                sample_info = dataset_meta["scientificMetadata"]["sample_info"]
-                for key, value in sample_info.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"#     - {title_case_key}: {value}\n"
-
-                # Adding Bibliography section:
-                content_str += "# ----------------------------------------------------\n# ----------------------------"
-                content_str += "\n# *Bibliography*:\n"
-                bibliography = dataset_meta["scientificMetadata"].get(
-                    "bibliography", {}
-                )
-                content_str += f"#     - Contact person: {dataset_meta.get('owner', 'N/A')}\n"
-                content_str += (
-                    f"#     - Institute: {dataset_meta.get('ownerGroup', 'N/A')}\n"
-                )
-                content_str += (
-                    f"#     - Contact Email: {dataset_meta.get('contactEmail', 'N/A')}\n"
-                )
-                for key, value in bibliography.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"#     - {title_case_key}: {value}\n"
-
-                # Adding Instrument section:
-                content_str += "# ----------------------------------------------------\n# ----------------------------"
-                content_str += "\n# *Instrument*:\n"
-                instrument = dataset_meta["scientificMetadata"].get("instrument", {})
-                for key, value in instrument.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"#     - {title_case_key}: {value}\n"
-
-                # Adding QC section:
-                content_str += "# ----------------------------------------------------\n# ----------------------------"
-                content_str += "\n# *Results quality control*:\n"
-                content_str += "\n".join(
-                    f"# {line}" for line in qc_text(dataset_meta, frank_qc).splitlines()
-                ) + "\n"
-
-                # Adding Update info:
-                content_str += "# ----------------------------------------------------\n# ----------------------------"
-                content_str += "\n# *Update / Verification Info*:\n# (The following entries have been altered)\n"
-                history = dataset_meta.get("history") or []
-                if isinstance(history, dict):
-                    history = [history]
-                updates = next((entry["updatedscientificMetadata"] for entry in history
-                                if isinstance(entry, dict) and entry.get("updatedscientificMetadata")), {})
-                updated_sample_info = updates.get("sample_info", {})
-                for key, value in updated_sample_info.items():
-                    # Convert the key from snake_case to Title Case
-                    if value != "":
-                        title_case_key = snake_case_to_title_case(key)
-                        content_str += f"#     - {title_case_key}: {value}\n"
-                updated_bibliography = dataset_meta["history"][0][
-                    "updatedscientificMetadata"
-                ].get("bibliography", {})
-                for key, value in updated_bibliography.items():
-                    # Convert the key from snake_case to Title Case
-                    if value != "":
-                        title_case_key = snake_case_to_title_case(key)
-                        content_str += f"#     - {title_case_key}: {value}\n"
-                updated_instrument = dataset_meta["history"][0][
-                    "updatedscientificMetadata"
-                ].get("instrument", {})
-                for key, value in updated_instrument.items():
-                    # Convert the key from snake_case to Title Case
-                    if value != "":
-                        title_case_key = snake_case_to_title_case(key)
-                        content_str += f"#     - {title_case_key}: {value}\n"
-                content_str += (
-                    f"#     - Updated by: {dataset_meta.get('updatedBy', 'N/A')}\n"
-                )
-
-                # Adding data
-                content_str += "# ----------------------------------------------------\n# ----------------------------"
-                content_str += "\n# *Data*:\n"
-                # Assuming content_str and dataset_meta are defined and keywords are stored as JSON strings
-                keywords = dataset_meta.get("keywords") or []
-                if len(keywords) > 4:
-                    energy_data = json.loads(keywords[4])
-                    mu_data = (
-                        json.loads(dataset_meta["keywords"][5])
-                        if len(dataset_meta["keywords"]) > 5
-                        else []
-                    )
-                    flat_data = (
-                        json.loads(dataset_meta["keywords"][6])
-                        if len(dataset_meta["keywords"]) > 6
-                        else []
-                    )
-
-                    # Prepare to display data side-by-side
-                    data_columns = zip_longest(
-                        energy_data, mu_data, flat_data, fillvalue=""
-                    )
-
-                    # Format data into three columns
-                    formatted_data = [
-                        "{:<20} {:<20} {:<20}".format(*map(str, cols))
-                        for cols in data_columns
-                    ]
-                    formatted_data_str = "\n".join(formatted_data)
-                    content_str += f"# Energy, Mu, Normalized:\n{formatted_data_str}\n"
-                else:
-                    content_str += "#     - Energy/Mu/Normalized: N/A\n"
-
-                content_str += "\n" + archive_measurements(zip_file, dataset_id) + "\n"
-                zip_file.writestr(f"{archive_stem}_metaData.txt", content_str)
+                archive_measurements(zip_file, dataset_id)
+                zip_file.writestr(f"{archive_stem}_metaData.txt", analysis_text(dataset_meta, frank_qc))
                 write_qc_output(zip_file, qc_context)
                 zip_file.writestr(
                     "README_FIRST.txt",
                     "This archive contains dataset metadata (JSON, YAML, HDF5 and text).\n"
+                    "The text file has a commented QC header and the stored numeric spectrum.\n"
                     "raw/ contains original uploaded measurements when available.\n"
                     "results.json contains the saved QC and calibration when available.\n"
                     "Plots 1–4 show raw absorption, normalized edge, EXAFS and Fourier magnitude.\n"
@@ -877,52 +750,8 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                 hdf5_buffer.seek(0)
                 zip_file.writestr(f"{archive_stem}_metadata.hdf5", hdf5_buffer.read())
 
-                # Detailed Metadata as Text
-                # Adding Sample Info section:
-                content_str = "*Sample Info*:\n"
-                content_str += f"    - ID: {dataset_meta.get('id', 'N/A')}\n"
-                content_str += (
-                    f"    - Dataset Name: {dataset_meta.get('datasetName', 'N/A')}\n"
-                )
-                sample_info = dataset_meta["scientificMetadata"]["sample_info"]
-                for key, value in sample_info.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"    - {title_case_key}: {value}\n"
-
-                # Adding Bibliography section:
-                content_str += "----------------------------------------------------\n----------------------------"
-                content_str += "\n*Bibliography*:\n"
-                bibliography = dataset_meta["scientificMetadata"].get(
-                    "bibliography", {}
-                )
-                content_str += f"    - Contact person: {dataset_meta.get('owner', 'N/A')}\n"
-                content_str += (
-                    f"    - Institute: {dataset_meta.get('ownerGroup', 'N/A')}\n"
-                )
-                content_str += (
-                    f"    - Contact Email: {dataset_meta.get('contactEmail', 'N/A')}\n"
-                )
-                for key, value in bibliography.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"    - {title_case_key}: {value}\n"
-
-                # Adding Instrument section:
-                content_str += "----------------------------------------------------\n----------------------------"
-                content_str += "\n*Instrument*:\n"
-                instrument = dataset_meta["scientificMetadata"].get("instrument", {})
-                for key, value in instrument.items():
-                    # Convert the key from snake_case to Title Case
-                    title_case_key = snake_case_to_title_case(key)
-                    content_str += f"    - {title_case_key}: {value}\n"
-
-                # Adding QC section:
-                content_str += "----------------------------------------------------\n----------------------------"
-                content_str += "\n*Results quality control*:\n"
-                content_str += qc_text(dataset_meta, frank_qc) + "\n"
-                content_str += "\n" + archive_measurements(zip_file, dataset_id, include_text=True) + "\n"
-                zip_file.writestr(f"{archive_stem}_metaData.txt", content_str)
+                archive_measurements(zip_file, dataset_id)
+                zip_file.writestr(f"{archive_stem}_metaData.txt", analysis_text(dataset_meta, frank_qc))
                 write_qc_output(zip_file, qc_context)
 
                 # README content:
@@ -937,8 +766,8 @@ def dataset_details_curator(request: HttpRequest, dataset_id: str) -> HttpRespon
                     "General information and usage\n"
                     "\n"
                     "*3. PID..._metaData.txt*\n"
-                    "Contains all metadata from this dataset - HUMAN READABLE\n"
-                    "Original measurements are in raw/. Text measurements are also included here.\n"
+                    "Contains the commented metadata, QC report and stored numeric spectrum.\n"
+                    "Original uploaded measurements are stored separately in raw/.\n"
                     "\n"
                     "*4. PID..._metadata.hdf5*\n"
                     "Contains all metadata. Format: hdf5 - MACHINE READABLE\n"

@@ -5,10 +5,18 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import numpy as np
 from django.test import SimpleTestCase
 from django.urls import resolve, reverse
 
-from .dataset_qc import PLOT_CAPTIONS, archive_measurements, qc_text, saved_qc_context, write_qc_output
+from .dataset_qc import (
+    PLOT_CAPTIONS,
+    analysis_text,
+    archive_measurements,
+    qc_text,
+    saved_qc_context,
+    write_qc_output,
+)
 
 
 class PublishedQCExportTests(SimpleTestCase):
@@ -49,13 +57,53 @@ class PublishedQCExportTests(SimpleTestCase):
         with patch("xafsdb_web.dataset_qc.Files.objects.filter") as find_files:
             find_files.return_value.order_by.return_value = [item]
             with ZipFile(buffer, "w") as archive:
-                description = archive_measurements(archive, "20.500.0/sample")
+                archive_measurements(archive, "20.500.0/sample")
             find_files.assert_called_once_with(dataset_id="20.500.0/sample")
         with ZipFile(buffer) as archive:
             self.assertEqual(archive.read("raw/a file.dat"), contents)
-        self.assertEqual(description, "Original measurement: raw/a file.dat")
 
     def test_public_detail_resolves_full_scicat_pid(self):
         pid = "20.500.0/sample"
         url = reverse("dataset_details", kwargs={"dataset_id": pid})
         self.assertEqual(resolve(url).kwargs["dataset_id"], pid)
+
+
+    def test_analysis_export_has_comments_then_numeric_data_only(self):
+        report = {"status": "PASS", "energy_calibration": {"sample_e0_eV": 20004.858}}
+        dataset = {
+            "id": "test/sample",
+            "datasetName": "JMSC1_Mo_K_0001.xdi",
+            "scientificMetadata": {
+                "sample_info": {
+                    "coll_code": "JMSC1_Mo_K_0001.xdi",
+                    "sample_prep": "Pressed into a pellet.\r\n\r\nHeld at 5 tons.",
+                },
+                "bibliography": {"reference": "P65 beamtime\nAugust 2026"},
+                "instrument": {"facility": "DESY"},
+            },
+            "history": {"updatedscientificMetadata": {"bibliography": {"reference": "Curated"}}},
+            "keywords": ["1", "2", "3", "20000", "[19885.423, 19886.162]", "[0.0058, 0.0054]",
+                         "[0.0014, 0.0012]"],
+        }
+        export = analysis_text(dataset, report)
+        header, spectrum = export.split("# Energy, Mu, Normalized:\n")
+        self.assertTrue(all(line.startswith("#") for line in header.splitlines()))
+        self.assertNotIn("\n\n", export)
+        self.assertIn("Pressed into a pellet. Held at 5 tons.", header)
+        self.assertIn("P65 beamtime August 2026", header)
+        self.assertIn("Reference: Curated", header)
+        self.assertIn("# QC status: PASS", header)
+        self.assertIn("20004.858 eV", header)
+        self.assertNotIn("Original measurement", export)
+        self.assertNotIn("raw/", export)
+        self.assertEqual(len(spectrum.splitlines()), 2)
+        np.testing.assert_array_equal(np.loadtxt(export.splitlines()),
+                                      [[19885.423, 0.0058, 0.0014], [19886.162, 0.0054, 0.0012]])
+
+    def test_analysis_export_handles_legacy_columns_and_missing_history(self):
+        dataset = {"keywords": ["1", "2", "3", "20000", "[19885, 19886]", "[0.01, 0.02]"]}
+        export = analysis_text(dataset, None)
+        self.assertIn("# Energy, Mu:\n", export)
+        np.testing.assert_array_equal(np.loadtxt(export.splitlines()), [[19885, 0.01], [19886, 0.02]])
+        dataset["keywords"][5] = "[0.01]"
+        self.assertTrue(all(line.startswith("#") for line in analysis_text(dataset, None).splitlines()))

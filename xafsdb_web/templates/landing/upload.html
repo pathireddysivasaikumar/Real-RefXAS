@@ -31,29 +31,50 @@
           <div class="banner">
             <h1 class="uploadQCD">Upload Quality Control Data</h1>
           </div>
-            <br>
-            <p class="top-info" style="font-size: 20px;font-family:Sen,sans-serif;font-weight: 700;">Please check all the below instructions before uploading the file.</p>
-            <ul type="square" style="font-size: 15px;font-family:Sen,sans-serif;">
-              <br>
-              <li><b>Keep in mind</b> that the site and the underlying project are under constant development. It is currently a <b>beta</b> version.
-                If you notice any bugs, please don't hesitate to send a mail to <a href="mailto:paripsa@uni-wuppertal.de">Sebastian Paripsa</a>,
-                <a href="mailto:abhijeet.gaur@kit.edu">Dr. Abhijeet Gaur</a> or use the contact form.</li>
-              <br>
-              <li><b>Important:</b> mandatory fields are <b>Institute</b>, <b>Contact person</b> and <b>Contact email</b>. </li>
-              <br>
-              <li><b>Please note</b> that the dataset-title in the following mask is automatically extracted and should not be manually edited. It is solely for verification.</li>
-              <br>
-              <li>Currently <b>.txt</b>, <b>.ascii</b>, <b>.spec</b>, <b>.xdi</b> (XAFS data Interchange) format XAS data can be uploaded at the database and upload of
-                <b>.hdf5</b> is under development. For plotting of the data, columns Energy (E), Incident intensity (I0) and Transmitted intensity (It)
-                were selected automatically by the user interface and column selection is not possible during upload.</li>
-              <br>
-              <li>Data that is not verified by quality control will be flagged and, if deemed entirely unqualified, will eventually be removed.</li>
-              <br>
-              <li>Uploading files uses finite resources. Hence, we reserve the right to remove any data, that is nonsense.</li>
-              <br>
-              <li>In case of any problem with the upload or format related issues please contact database editor
-                <a href="mailto:abhijeet.gaur@kit.edu">Dr. Abhijeet Gaur</a> (please attach the related dataset for ready reference).</li>
+          <section class="upload-instructions" aria-labelledby="upload-instructions-title">
+            <h2 id="upload-instructions-title">Please read all the instructions below carefully before uploading the file to RefXAS database.</h2>
+            <ul>
+              <li><strong>Keep in mind</strong> that the site and the underlying project are under constant development.
+                It is currently a <strong>beta</strong> version. If you notice any bugs, please don't hesitate to send
+                a mail to <a href="mailto:paripsa@uni-wuppertal.de">Sebastian Paripsa</a>,
+                <a href="mailto:abhijeet.gaur@kit.edu">Dr. Abhijeet Gaur</a> or use the
+                <a href="{% url 'team_contact' %}">contact form</a>.
+              </li>
+              <li><strong>Important:</strong> mandatory metadata field fields are <strong>Institute</strong>,
+                <strong>Contact person</strong> and <strong>Contact email</strong>.
+              </li>
+              <li><strong>Please note</strong> that the dataset-title in the following mask is automatically
+                extracted and should not be manually edited. It is solely for verification.
+              </li>
+              <li>Currently <strong>.txt</strong>, <strong>.ascii</strong>, <strong>.spec</strong>,
+                <strong>.xdi</strong> (XAFS data Interchange) format XAS data can be uploaded at the database and
+                upload of <strong>.hdf5</strong> format with revised NXxas application definition is under development .
+                For plotting of the uploaded XAS data, columns Energy (E), Incident intensity (I0) and Transmitted
+                intensity (It) were selected automatically by the RefXAS user interface to plot the sample spectrum
+                and reference spectrum, e.g., metal foil. Automated Quality criteria (QC) check and Calibration results
+                were also made available to the user based on the Automatic column selection. In case the automatic
+                column selection looks incorrect, then the option of <strong>Select columns manually</strong> should
+                be clicked. In this option, one can have a look at the data columns available in the XAS dataset
+                uploaded and can chose columns to be plotted for Sample and Reference spectra. After choosing the
+                correct columns, please press the button <strong>Run QC</strong> to update the QC check and Calibration results.
+                <p>Other than mandatory metadata fields mentioned earlier, the user can choose to leave some of the
+                  technical details, e.g., <strong>Mirrors</strong>, empty if not available or known during uploading.
+                  During the manual curation of the uploaded data, this missing metadata fields or other incomplete
+                  fields can be added/corrected. No worries, we are here to support researchers sharing their data
+                  with the community 😊.
+                </p>
+              </li>
+              <li>Data that is not verified by quality control will be flagged and, if deemed entirely unqualified,
+                will eventually be removed.
+              </li>
+              <li>Uploading files uses finite resources. Hence, we reserve the right to remove any data, that is
+                nonsense. Images cannot be uploaded at the RefXAS UI.
+              </li>
+              <li>In case of any problem with the upload or data/file format related issues please contact database editor
+                <a href="mailto:abhijeet.gaur@kit.edu">Dr. Abhijeet Gaur</a> (please attach the related dataset for ready reference).
+              </li>
             </ul>
+          </section>
           <div class="item_browse" >
             <input class="input_upload" type="file" name="file" accept="file/*" style="height: 40px;">
           </div>
@@ -67,6 +88,23 @@
     </main>
 
     <style>
+      .upload-instructions {
+        margin-top: 20px;
+        font-family: Sen, sans-serif;
+        font-size: 15px;
+      }
+      .upload-instructions h2 {
+        margin: 0 0 18px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .upload-instructions ul {
+        margin: 0 0 1em;
+        padding-left: 40px;
+        list-style-type: square;
+      }
+      .upload-instructions li + li { margin-top: 1em; }
+      .upload-instructions li p { margin: 1em 0 0; }
       .input_upload {
         width: calc(100% - 10px);
       padding: 5px;

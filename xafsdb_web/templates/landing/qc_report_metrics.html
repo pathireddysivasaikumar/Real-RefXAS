@@ -32,9 +32,6 @@
             {% if sampling.near_edge_interval_count %}
             <tr><th scope="row">Median near-edge interval</th><td>{{ sampling.near_edge_median_interval|floatformat:energy_precision }} eV</td><td></td></tr>
             {% endif %}
-            {% if frank_qc.input_sha256 %}
-            <tr><th scope="row">Source SHA-256</th><td colspan="2"><code>{{ frank_qc.input_sha256 }}</code></td></tr>
-            {% endif %}
         </tbody>
     </table>
     {% endwith %}

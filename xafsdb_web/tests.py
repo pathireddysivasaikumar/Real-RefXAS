@@ -6,6 +6,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import numpy as np
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 from django.urls import resolve, reverse
 
@@ -107,3 +108,33 @@ class PublishedQCExportTests(SimpleTestCase):
         np.testing.assert_array_equal(np.loadtxt(export.splitlines()), [[19885, 0.01], [19886, 0.02]])
         dataset["keywords"][5] = "[0.01]"
         self.assertTrue(all(line.startswith("#") for line in analysis_text(dataset, None).splitlines()))
+
+
+    def test_published_qc_rounds_values_and_keeps_noise_and_curator_precision(self):
+        report = {
+            "energy_calibration": {
+                "detected_edge": "Mo K at 20000.000 eV",
+                "uncalibrated_sample_eV": 19991.552,
+                "edge_shift_eV": 4.858,
+            },
+            "checks": {"edge_step": {"value": 1.6808, "passed": True}},
+            "noise": 0.00114,
+        }
+        context = {"dataset_meta": {"id": "test/sample"}, "frank_qc": report}
+        public = render_to_string("landing/content_section.html", context)
+        curator = render_to_string("landing/dataset_details_curator.html", context)
+
+        for value in ("Mo K at 20000.00 eV", "19991.55 eV", "4.86 eV", "1.69 a.u.", "0.00114 a.u."):
+            self.assertIn(value, public)
+        self.assertNotIn("19991.552000 eV", public)
+        self.assertNotIn("1.68080 a.u.", public)
+        legacy = render_to_string(
+            "landing/content_section.html",
+            {"dataset_meta": {"keywords": ["1.68080", "14.244", "0.435", "20000.000"]}},
+        )
+        self.assertIn("VALUE: 1.69", legacy)
+        self.assertIn("VALUE: 14.24", legacy)
+        report["checks"]["edge_step"]["value"] = 1.68
+        self.assertIn("1.68 a.u.", render_to_string("landing/content_section.html", context))
+        for value in ("Mo K at 20000.000 eV", "19991.552000 eV", "4.858000 eV", "1.68080 a.u.", "0.00114 a.u."):
+            self.assertIn(value, curator)

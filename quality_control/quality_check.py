@@ -24,6 +24,9 @@ from datetime import datetime
 from plugins.read_data import ReadData
 plt.ioff()
 
+# Minimum step supported by Larch energy interpolation, in eV.
+MIN_ENERGY_SPACING_EV = 0.0005
+
 use_originpo_style = True
 if use_originpo_style:
     plt.rcParams['font.family'] = 'sans-serif'
@@ -212,6 +215,15 @@ class CheckQuality(object):
             (as it is done in Athena), if False, the maximum derivative is taken
             (as in Larch). The default is False.
         """
+        # Coalesce readings closer than the minimum spacing Larch supports.
+        # This keeps scan-end encoder plateaus from making k non-monotonic.
+        spacing = np.diff(self.data.energy)
+        if np.any(spacing < MIN_ENERGY_SPACING_EV):
+            starts = np.r_[0, np.flatnonzero(spacing >= MIN_ENERGY_SPACING_EV) + 1]
+            counts = np.diff(np.r_[starts, len(self.data.energy)])
+            for name in ("energy", "mu", "mu_ref"):
+                signal = getattr(self.data, name)
+                setattr(self.data, name, np.add.reduceat(signal, starts) / counts)
         # find the edge energy E0 of the absorption data
         e0_test = self.find_e0(self.data.energy,
                      self.data.mu,
@@ -235,19 +247,11 @@ class CheckQuality(object):
         uncalibrated_reference = self.data.e0
         self.data.E_difference = uncalibrated_reference - edge_E_DB
         print(f"detected spectrometer energy shift: {self.data.E_difference}")
-        self.data.energy -= (self.data.e0 - edge_E_DB)
-        # find the edge energy after the shift again for both reference and
-        # sample in order to calculate the edge shift for oxides
-        self.e0_sample = self.find_e0(
-            self.data.energy, 
-            self.data.mu,
-            group=None,
-            take_first=take_first)
-        self.e0_ref = self.find_e0(
-            self.data.energy, 
-            self.data.mu_ref,
-            group=self.data,
-            take_first=take_first)
+        self.data.energy -= self.data.E_difference
+        # The calibration translates the selected edges along with the energy axis.
+        self.e0_sample = e0_test - self.data.E_difference
+        self.e0_ref = uncalibrated_reference - self.data.E_difference
+        self.data.e0 = self.e0_ref
         print(f"detected e0 reference: {self.e0_ref} eV")
         print(f"detected e0 sample: {self.e0_sample} eV")
         # calculate the edge shift
@@ -357,32 +361,26 @@ class CheckQuality(object):
         if len(mu.shape) > 1:
             mu = mu.squeeze()
     
-        dmu = np.gradient(mu)/np.gradient(energy)
-        # find points of high derivative
-        dmu[np.where(~np.isfinite(dmu))] = 0
-        nmin = max(3, int(len(dmu)*0.05))
-        maxdmu = max(dmu[nmin:-nmin])
-        
-        high_deriv_pts = np.where(dmu >  maxdmu*0.1)[0]
-        high_deriv_pts = high_deriv_pts[dmu[high_deriv_pts] > np.mean(dmu[high_deriv_pts])]
-        maxima_indices = argrelextrema(dmu[high_deriv_pts], np.greater)
-        local_maxima = high_deriv_pts[maxima_indices]
-        # Robust fallback for spectra where no local maximum survives filtering.
-        if local_maxima.size == 0:
-            search = dmu[nmin:-nmin] if len(dmu) > (2 * nmin) else dmu
-            offset = nmin if len(dmu) > (2 * nmin) else 0
-            e0_idx = int(np.argmax(search)) + offset
+        with np.errstate(divide="ignore", invalid="ignore"):
+            dmu = np.gradient(mu) / np.gradient(energy)
+        dmu[~np.isfinite(dmu)] = 0
+
+        # Use the same interior for the derivative threshold and peak search.
+        # Near-stationary points at the ends can otherwise swamp the real edge.
+        nmin = max(3, int(len(dmu) * 0.05))
+        offset = nmin if len(dmu) > 2 * nmin else 0
+        search = dmu[offset:len(dmu) - offset]
+        high = np.flatnonzero(search > search.max() * 0.1)
+        if high.size:
+            high = high[search[high] > search[high].mean()]
+        maxima = high[argrelextrema(search[high], np.greater)]
+        if not maxima.size:
+            index = np.argmax(search)
         elif take_first:
-            e0_idx = int(local_maxima[0])
+            index = maxima[0]
         else:
-            # Use the strongest interior peak. A late scan artifact can have
-            # a higher index than the absorption edge.
-            interior_maxima = local_maxima[(local_maxima >= nmin) & (local_maxima < len(dmu) - nmin)]
-            if interior_maxima.size:
-                e0_idx = int(interior_maxima[np.argmax(dmu[interior_maxima])])
-            else:
-                e0_idx = int(np.argmax(dmu[nmin:-nmin])) + nmin
-        e0 = energy[e0_idx]
+            index = maxima[np.argmax(search[maxima])]
+        e0 = energy[offset + index]
         if group:
             group.e0 = e0
         return e0

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load static %}
+{% load static scientific_display %}
 
      <head>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -17,7 +17,7 @@
 
         <body>
             {% if frank_qc %}
-                {% include "landing/qc_report.html" %}
+                {% include "landing/qc_report.html" with public_precision=True %}
             {% else %}
             <div>
                 <div class="mySlides">
@@ -89,14 +89,14 @@
                             <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.sample_info.crystal_orientation }}" > {{ dataset_meta.scientificMetadata.sample_info.crystal_orientation }} </abbr></td>
                         {% endif %}
                         {% if dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature and dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature != dataset_meta.scientificMetadata.sample_info.temperature %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature }}" > {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature|limit_decimals }}" > {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.temperature|limit_decimals }} </abbr></td>
                         {% else %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.sample_info.temperature }}" > {{ dataset_meta.scientificMetadata.sample_info.temperature }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.sample_info.temperature|limit_decimals }}" > {{ dataset_meta.scientificMetadata.sample_info.temperature|limit_decimals }} </abbr></td>
                         {% endif %}
                         {% if dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure and dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure != dataset_meta.scientificMetadata.sample_info.pressure %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure }}" > {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure|limit_decimals }}" > {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.pressure|limit_decimals }} </abbr></td>
                         {% else %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.sample_info.pressure }}" > {{ dataset_meta.scientificMetadata.sample_info.pressure }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.sample_info.pressure|limit_decimals }}" > {{ dataset_meta.scientificMetadata.sample_info.pressure|limit_decimals }} </abbr></td>
                         {% endif %}
                         {% if dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_environment and dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_environment != dataset_meta.scientificMetadata.sample_info.sample_environment %}
                             <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_environment }}" > {{ dataset_meta.history.0.updatedscientificMetadata.sample_info.sample_environment }} </abbr></td>
@@ -207,9 +207,9 @@
                         <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.instrument.element_input }}" > {{ dataset_meta.scientificMetadata.instrument.element_input }} </abbr></td>
                         <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.instrument.edge_input }}" > {{ dataset_meta.scientificMetadata.instrument.edge_input }} </abbr></td>
                         {% if dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range and dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range != dataset_meta.scientificMetadata.instrument.max_k_range %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range }}" > {{ dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range|limit_decimals }}" > {{ dataset_meta.history.0.updatedscientificMetadata.instrument.max_k_range|limit_decimals }} </abbr></td>
                         {% else %}
-                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.instrument.max_k_range }}" > {{ dataset_meta.scientificMetadata.instrument.max_k_range }} </abbr></td>
+                            <td class="longTextHover" style="max-width: 80px;"><abbr title= "{{ dataset_meta.scientificMetadata.instrument.max_k_range|limit_decimals }}" > {{ dataset_meta.scientificMetadata.instrument.max_k_range|limit_decimals }} </abbr></td>
                         {% endif %}
                     </tr>
                 </tbody>
@@ -257,7 +257,7 @@
                         <th class="subsubsubh">EDGE STEP (Transmission mode):</th>
                     </tr>
                     <tr> <td class="subd">
-                        VALUE: {{ dataset_meta.keywords.0 }}
+                        VALUE: {{ dataset_meta.keywords.0|round_edge_step_up }}
                         <br>
                         UNIT: {{ dataset_meta.scientificMetadata.RAW.edge_step.unit }}
                         <br>
@@ -267,7 +267,7 @@
                         <th class="subsubsubh"> K-MAX (Maximum usable):</th>
                     </tr>
                     <tr> <td class="subd">
-                        VALUE: {{ dataset_meta.keywords.1 }}
+                        VALUE: {{ dataset_meta.keywords.1|limit_decimals }}
                         <br>
                         UNIT: {{ dataset_meta.scientificMetadata.RAW.k_max.unit }}
                         <br>
@@ -277,7 +277,7 @@
                         <th class="subsubsubh">ENERGY RESOLUTION (Point density as calculated from spectral points):</th>
                     </tr>
                     <tr> <td class="subd">
-                        VALUE: {{ dataset_meta.keywords.2 }}
+                        VALUE: {{ dataset_meta.keywords.2|limit_decimals }}
                         <br>
                         UNIT: {{ dataset_meta.scientificMetadata.RAW.energy_resolution.unit }}
                         <br>
@@ -298,7 +298,7 @@
                         <th class="subsubsubh">EDGE ENERGY:</th>
                     </tr>
                     <tr> <td class="subd">
-                        VALUE: {{ dataset_meta.keywords.3 }}
+                        VALUE: {{ dataset_meta.keywords.3|limit_decimals }}
                         <br>
                         UNIT: eV
                     </td></tr>

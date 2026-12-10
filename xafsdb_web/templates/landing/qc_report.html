@@ -1,7 +1,11 @@
 <section class="qc-report" aria-labelledby="qc-report-title">
     <h2 id="qc-report-title">QC report</h2>
     <p><strong>{{ frank_qc.status }}</strong></p>
-    {% include 'landing/qc_report_metrics.html' %}
+    {% if public_precision %}
+        {% include 'landing/qc_report_metrics.html' with qc_energy_precision="2u" %}
+    {% else %}
+        {% include 'landing/qc_report_metrics.html' %}
+    {% endif %}
 
     <div class="qc-report-plots">
         {% for plot in frank_plots %}

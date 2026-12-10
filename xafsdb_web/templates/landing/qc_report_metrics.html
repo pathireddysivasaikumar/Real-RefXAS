@@ -23,7 +23,7 @@
             {% if frank_qc.beamline %}
             <tr><th scope="row">Beamline or import method</th><td>{{ frank_qc.beamline }}</td><td></td></tr>
             {% endif %}
-            <tr><th scope="row">Edge step</th><td>{% if public_precision %}{{ checks.edge_step.value|round_edge_step_up }}{% else %}{{ checks.edge_step.value|floatformat:"5u" }}{% endif %} a.u.</td><td>{{ checks.edge_step.passed|yesno:"PASS,REVIEW" }}</td></tr>
+            <tr><th scope="row">Edge step</th><td>{% if public_precision %}{{ checks.edge_step.value|floatformat:"2u" }}{% else %}{{ checks.edge_step.value|floatformat:"5u" }}{% endif %} a.u.</td><td>{{ checks.edge_step.passed|yesno:"PASS,REVIEW" }}</td></tr>
             <tr><th scope="row">First interval after preprocessing</th><td>{{ checks.energy_resolution.value|floatformat:energy_precision }} eV</td><td>{{ checks.energy_resolution.passed|yesno:"PASS,REVIEW" }}</td></tr>
             <tr><th scope="row">Available k endpoint</th><td>{{ checks.k_max.value|floatformat:"2u" }} Å⁻¹</td><td>{{ checks.k_max.passed|yesno:"PASS,REVIEW" }}</td></tr>
             <tr><th scope="row">Fourier window</th><td>{{ frank_qc.kmin|floatformat:"2u" }}–{{ frank_qc.kmax|floatformat:"2u" }} Å⁻¹</td><td></td></tr>

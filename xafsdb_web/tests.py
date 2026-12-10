@@ -124,17 +124,18 @@ class PublishedQCExportTests(SimpleTestCase):
         public = render_to_string("landing/content_section.html", context)
         curator = render_to_string("landing/dataset_details_curator.html", context)
 
-        for value in ("Mo K at 20000.00 eV", "19991.55 eV", "4.86 eV", "1.69 a.u.", "0.00114 a.u."):
+        for value in ("Mo K at 20000.00 eV", "19991.55 eV", "4.86 eV", "1.68 a.u.", "0.00114 a.u."):
             self.assertIn(value, public)
         self.assertNotIn("19991.552000 eV", public)
         self.assertNotIn("1.68080 a.u.", public)
+        self.assertNotIn("1.69 a.u.", public)
         legacy = render_to_string(
             "landing/content_section.html",
             {"dataset_meta": {"keywords": ["1.68080", "14.244", "0.435", "20000.000"]}},
         )
-        self.assertIn("VALUE: 1.69", legacy)
+        self.assertIn("VALUE: 1.68", legacy)
         self.assertIn("VALUE: 14.24", legacy)
-        report["checks"]["edge_step"]["value"] = 1.68
-        self.assertIn("1.68 a.u.", render_to_string("landing/content_section.html", context))
+        report["checks"]["edge_step"]["value"] = 1.6851
+        self.assertIn("1.69 a.u.", render_to_string("landing/content_section.html", context))
         for value in ("Mo K at 20000.000 eV", "19991.552000 eV", "4.858000 eV", "1.68080 a.u.", "0.00114 a.u."):
             self.assertIn(value, curator)

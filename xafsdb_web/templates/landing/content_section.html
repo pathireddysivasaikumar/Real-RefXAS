@@ -257,7 +257,7 @@
                         <th class="subsubsubh">EDGE STEP (Transmission mode):</th>
                     </tr>
                     <tr> <td class="subd">
-                        VALUE: {{ dataset_meta.keywords.0|round_edge_step_up }}
+                        VALUE: {{ dataset_meta.keywords.0|limit_decimals }}
                         <br>
                         UNIT: {{ dataset_meta.scientificMetadata.RAW.edge_step.unit }}
                         <br>

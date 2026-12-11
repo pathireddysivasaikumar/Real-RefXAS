@@ -81,6 +81,7 @@ class PublishedQCExportTests(SimpleTestCase):
                 },
                 "bibliography": {"reference": "P65 beamtime\nAugust 2026"},
                 "instrument": {"facility": "DESY"},
+                "Data": {"Source": "SYNCHROTRON", "Mode": "Transmission"},
             },
             "history": {"updatedscientificMetadata": {"bibliography": {"reference": "Curated"}}},
             "keywords": ["1", "2", "3", "20000", "[19885.423, 19886.162]", "[0.0058, 0.0054]",
@@ -93,6 +94,7 @@ class PublishedQCExportTests(SimpleTestCase):
         self.assertIn("Pressed into a pellet. Held at 5 tons.", header)
         self.assertIn("P65 beamtime August 2026", header)
         self.assertIn("Reference: Curated", header)
+        self.assertIn("# *Measurement*:\n#     - Source: Synchrotron\n#     - Mode: Transmission\n", header)
         self.assertIn("# QC status: PASS", header)
         self.assertIn("20004.858 eV", header)
         self.assertNotIn("Original measurement", export)
@@ -105,6 +107,7 @@ class PublishedQCExportTests(SimpleTestCase):
         dataset = {"keywords": ["1", "2", "3", "20000", "[19885, 19886]", "[0.01, 0.02]"]}
         export = analysis_text(dataset, None)
         self.assertIn("# Energy, Mu:\n", export)
+        self.assertIn("# *Measurement*:\n#     - Source:\n#     - Mode:\n", export)
         np.testing.assert_array_equal(np.loadtxt(export.splitlines()), [[19885, 0.01], [19886, 0.02]])
         dataset["keywords"][5] = "[0.01]"
         self.assertTrue(all(line.startswith("#") for line in analysis_text(dataset, None).splitlines()))

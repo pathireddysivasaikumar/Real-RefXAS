@@ -133,6 +133,11 @@ def analysis_text(dataset, report):
         "dataset_name": dataset.get("datasetName", "N/A"),
         **(metadata.get("sample_info") or {}),
     }), divider))
+    measurement = metadata.get("Data") or {}
+    header.extend(("*Measurement*:", *_metadata_fields({
+        "source": str(measurement.get("Source") or "").capitalize(),
+        "mode": measurement.get("Mode") or "",
+    }), divider))
     header.extend(("*Bibliography*:", *_metadata_fields({
         "contact_person": dataset.get("owner", "N/A"),
         "institute": dataset.get("ownerGroup", "N/A"),

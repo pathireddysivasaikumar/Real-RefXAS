@@ -227,6 +227,21 @@
                     </tr>
                 </tbody>
             </table>
+            <table>
+                <caption class="table-title_curator">Measurement</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Source</th>
+                        <th scope="col">Mode</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ dataset_meta.scientificMetadata.Data.Source|lower|capfirst|default:"—" }}</td>
+                        <td>{{ dataset_meta.scientificMetadata.Data.Mode|default:"—" }}</td>
+                    </tr>
+                </tbody>
+            </table>
             <table id="table_detail">
                 <caption class="table-title_curator">Instrument </caption>
                 <thead>
@@ -311,14 +326,9 @@
                 </tbody>
             </table>
 
-            <table id="datatablesSimple">
-                <caption class="table-title_curator">Scientific metadata </caption>
-                <thead>
-                    <tr><th>SOURCE: {{ dataset_meta.scientificMetadata.Data.Source }} </th></tr>
-                    <tr> <th>MODE: {{ dataset_meta.scientificMetadata.Data.Mode }}</th></tr>
-                    <tr> <th>RAW:</th></tr>
-                </thead>
-                {% if not frank_qc %}
+            {% if not frank_qc %}
+            <table>
+                <caption class="table-title_curator">Quality control</caption>
                 <tbody>
                     <tr>
                         <th>EDGE STEP:</th>
@@ -370,8 +380,8 @@
                         UNIT: eV
                     </td></tr>
                 </tbody>
-                {% endif %}
             </table>
+            {% endif %}
 
             <table id="datatablesSimple">
                 <caption class="table-title_curator">Download(s)</caption>

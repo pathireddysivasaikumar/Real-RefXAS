@@ -150,6 +150,21 @@
                     </tr>
                 </tbody>
             </table>
+            <table>
+                <caption class="table-title">Measurement</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Source</th>
+                        <th scope="col">Measurement Mode</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ dataset_meta.scientificMetadata.Data.Source|default:"—" }}</td>
+                        <td>{{ dataset_meta.scientificMetadata.Data.Mode|default:"—" }}</td>
+                    </tr>
+                </tbody>
+            </table>
             <table id="table_detail">
                 <caption class="table-title">Instrument </caption>
                 <thead>
@@ -248,8 +263,6 @@
             <table id="datatablesSimple">
                 <caption class="table-title">Scientific metadata* </caption>
                 <thead>
-                    <tr><th>SOURCE: {{ dataset_meta.scientificMetadata.Data.Source }} </th></tr>
-                    <tr> <th class="subh">MODE: {{ dataset_meta.scientificMetadata.Data.Mode }}</th></tr>
                     <tr> <th class="subsubh">RAW:</th></tr>
                 </thead>
                 <tbody>

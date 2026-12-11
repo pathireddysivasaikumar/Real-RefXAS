@@ -303,7 +303,6 @@ a {
         <section class="details-section">
             <form method="post" action="" enctype="multipart/form-data" autocomplete="off">
                 {% csrf_token %}
-                <!--Sample info Section -->
                 <label for="name">
                     Dataset Title   <input type="text" name="dataset_name" id="name" value="{{decode_file_name}}" placeholder="Enter your dataset name">
                 </label>
@@ -405,6 +404,33 @@ a {
                         <label for="Sample preparation">
                             <p> Sample preparation </p>
                             <textarea type="text" name="Sample preparation" id="Sample preparation" placeholder="Enter technique of sample preparation..."></textarea>
+                        </label>
+                    </div>
+                </section>
+                <hr>
+                <h4> Measurement </h4>
+                <section class="identity-details">
+                    <div class="three-details-item">
+                        <label for="Source">
+                            <p>Source</p>
+                            <select name="Source" id="Source">
+                                <option value="SYNCHROTRON" {% if dictionary.Source == "SYNCHROTRON" %}selected{% endif %}>SYNCHROTRON</option>
+                                <option value="LABORATORY" {% if dictionary.Source == "LABORATORY" %}selected{% endif %}>LABORATORY</option>
+                            </select>
+                        </label>
+                        <label for="measurement-mode">
+                            <p>Measurement Mode</p>
+                            <select name="Measurement Mode" id="measurement-mode">
+                                <option value="Absorption" selected>Absorption</option>
+                                <option value="Fluorescence">Fluorescence</option>
+                                <option value="Transmission">Transmission</option>
+                                <option value="Fluorescence, total yield">Fluorescence, total yield</option>
+                                <option value="Fluorescence, energy analyzed">Fluorescence, energy analyzed</option>
+                                <option value="Herfd">Herfd</option>
+                                <option value="Raman">Raman</option>
+                                <option value="Xeol">Xeol</option>
+                                <option value="Electron emission">Electron emission</option>
+                            </select>
                         </label>
                     </div>
                 </section>
@@ -823,37 +849,6 @@ a {
                         </label>
                     </div>
 
-                </section>
-                <hr>
-                <h4> Data </h4>
-                <section class="identity-details">
-                    <div class="three-details-item">
-
-                        <label for="Source" >
-                            <p> Source </p>
-                        <select  name='Source' id="Source">
-                    <option value=SYNCHROTRON {% if dictionary.Source == "SYNCHROTRON" %}selected{% endif %}> SYNCHROTRON</option>
-                    <option value=LABORATORY {% if dictionary.Source == "LABORATORY" %}selected{% endif %}> LABORATORY</option>
-                        </select>
-                        </label>
-
-                        <label for="Measurement Mode" >
-                            <p> Measurement Mode </p>
-                        <select  name='Measurement Mode' id="Measurement Mode">
-                            <option value="Absorption"  selected=1  > Absorption</option>
-                            <option value="Fluorescence"  > Fluorescence</option>
-                            <option value="Transmission" > Transmission</option>
-                            <option value="Fluorescence, total yield"  > Fluorescence, total yield</option>
-                            <option value="Fluorescence, energy analyzed"  > Fluorescence, energy analyzed</option>
-                            <option value="Herfd"  > Herfd</option>
-                            <option value="Raman"  > Raman</option>
-                            <option value="Xeol"  > Xeol</option>
-                            <option value="Electron emission"  > Electron emission</option>
-                        </select>
-                        </label>
-
-
-                    </div>
                 </section>
                     <div class="disclaimer" id="disclaimer">
                         <p>
